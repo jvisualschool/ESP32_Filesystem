@@ -1,0 +1,7 @@
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     ,        0x5000,
+otadata,  data, ota,     ,        0x2000,
+app0,     app,  factory, ,        1M,
+spiffs,   data, spiffs,  ,        800K,
+littlefs, data, spiffs,  ,        800K,
+ffat,     data, fat,     ,        800K,

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32-S3 File System Benchmark: Technical Whitepaper</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-light: #818cf8;
+            --primary-bg: rgba(79, 70, 229, 0.08);
+            --secondary: #64748b;
+            --background: #0f172a;
+            --surface: #1e293b;
+            --surface-accent: #334155;
+            --text-main: #f1f5f9;
+            --text-dim: #94a3b8;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --border: rgba(255, 255, 255, 0.06);
+            --glow: 0 0 20px rgba(79, 70, 229, 0.2);
+            --transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        [data-theme="light"] {
+            --background: #f8fafc;
+            --surface: #ffffff;
+            --surface-accent: #f1f5f9;
+            --text-main: #1e293b;
+            --text-dim: #64748b;
+            --border: rgba(0, 0, 0, 0.08);
+            --primary-bg: rgba(79, 70, 229, 0.04);
+            --glow: 0 10px 30px rgba(0, 0, 0, 0.05);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--background);
+            color: var(--text-main);
+            line-height: 1.7;
+            transition: var(--transition);
+        }
+
+        /* Fixed Navigation Controls */
+        .controls {
+            position: fixed; top: 1.5rem; right: 2rem;
+            display: flex; gap: 1rem; z-index: 1000;
+        }
+        .btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            cursor: pointer;
+            backdrop-filter: blur(12px);
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: var(--transition);
+            box-shadow: var(--glow);
+        }
+        .btn:hover { 
+            background: var(--primary); color: white; border-color: var(--primary); 
+            transform: translateY(-2px); box-shadow: 0 10px 20px rgba(79, 70, 229, 0.3);
+        }
+
+        .container { max-width: 1100px; margin: 0 auto; padding: 8rem 1.5rem; }
+
+        /* Typography */
+        h1, h2, h3, h4 { font-family: 'Outfit', sans-serif; font-weight: 700; margin-bottom: 1.5rem; }
+        p { margin-bottom: 1.2rem; }
+
+        /* Hero Section */
+        header { text-align: center; margin-bottom: 8rem; position: relative; }
+        header .badge {
+            display: inline-block; padding: 0.5rem 1rem; background: var(--primary-bg);
+            color: var(--primary); border-radius: 100px; font-weight: 700; font-size: 0.8rem;
+            letter-spacing: 2px; text-transform: uppercase; margin-bottom: 2rem;
+            border: 1px solid var(--border);
+        }
+        header h1 { font-size: 4.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 2rem; }
+        header p { color: var(--text-dim); font-size: 1.25rem; max-width: 800px; margin: 0 auto; }
+
+        /* Spec Cards */
+        .spec-grid { 
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); 
+            gap: 1.5rem; margin-bottom: 8rem;
+        }
+        .spec-card { 
+            background: var(--surface); border: 1px solid var(--border); padding: 2rem; 
+            border-radius: 24px; position: relative; overflow: hidden;
+            transition: var(--transition);
+        }
+        .spec-card:hover { transform: translateY(-10px); border-color: var(--primary); box-shadow: var(--glow); }
+        .spec-card span { display: block; color: var(--text-dim); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; }
+        .spec-card strong { font-size: 1.4rem; color: var(--primary); }
+
+        /* Methodology */
+        section { margin-bottom: 10rem; }
+        .section-title { font-size: 2.5rem; margin-bottom: 3rem; position: relative; padding-bottom: 1rem; }
+        .section-title::after { content: ''; position: absolute; bottom: 0; left: 0; width: 60px; height: 4px; background: var(--primary); border-radius: 2px; }
+
+        .whitecard { background: var(--surface); border: 1px solid var(--border); border-radius: 32px; padding: 4rem; margin-bottom: 3rem; }
+        
+        .method-step { margin-bottom: 3rem; padding-left: 2rem; border-left: 2px solid var(--border); transition: var(--transition); }
+        .method-step:hover { border-left-color: var(--primary); }
+        .method-step:last-child { margin-bottom: 0; }
+        .method-step h3 { color: var(--text-main); font-size: 1.5rem; }
+        .method-step p { color: var(--text-dim); }
+
+        /* Performance Charts */
+        .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 2.5rem; margin-top: 4rem; }
+        @media (max-width: 1000px) { .chart-grid { grid-template-columns: 1fr; } }
+        
+        .chart-box { 
+            background: var(--surface-accent); border-radius: 28px; padding: 2.5rem; 
+            height: 420px; border: 1px solid var(--border);
+            display: flex; flex-direction: column;
+        }
+        .chart-box h4 { font-size: 1.1rem; text-align: center; color: var(--text-main); margin-bottom: 1.5rem; font-weight: 500; }
+        .chart-wrapper { flex-grow: 1; position: relative; }
+
+        /* Professional Table */
+        .table-container { margin-top: 5rem; overflow-x: auto; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0 12px; }
+        th { text-align: left; padding: 1.5rem; color: var(--text-dim); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 2px; }
+        td { background: var(--surface); padding: 1.5rem; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); transition: var(--transition); }
+        td:first-child { border-left: 1px solid var(--border); border-radius: 16px 0 0 16px; font-weight: 700; color: var(--primary); padding-left: 2rem; }
+        td:last-child { border-right: 1px solid var(--border); border-radius: 0 16px 16px 0; text-align: center; }
+        tr:hover td { background: var(--surface-accent); transform: scale(1.01); }
+        .best { color: var(--success); font-weight: 800; font-size: 1.1rem; }
+
+        /* Deep Dive Analysis */
+        .tech-focus { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2rem; }
+        .tech-card { 
+            background: var(--surface); border: 1px solid var(--border); padding: 3rem; 
+            border-radius: 32px; transition: var(--transition);
+        }
+        .tech-card:hover { transform: translateY(-10px); border-color: var(--primary); }
+        .tech-card h3 { font-size: 2rem; color: var(--primary); margin-bottom: 0.5rem; }
+        .tech-card .tagline { display: block; margin-bottom: 2rem; color: var(--text-dim); font-style: italic; font-size: 0.95rem; line-height: 1.4; }
+        .tech-card h5 { text-transform: uppercase; font-size: 0.75rem; color: var(--success); letter-spacing: 2px; margin-bottom: 1rem; }
+        .tech-card ul { list-style: none; }
+        .tech-card li { margin-bottom: 1rem; font-size: 1rem; position: relative; padding-left: 1.5rem; color: var(--text-main); }
+        .tech-card li::before { content: "→"; position: absolute; left: 0; color: var(--primary); font-weight: 900; }
+
+        /* Code Block */
+        .code-area { background: #000; border-radius: 20px; padding: 2rem; font-family: 'JetBrains Mono', 'Courier New', monospace; overflow-x: auto; position: relative; }
+        .code-area code { color: #a5b4fc; font-size: 0.95rem; }
+        .code-area .comment { color: #64748b; }
+        .code-area .keyword { color: #f472b6; }
+
+        /* Verdict Footer */
+        .final-verdict {
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            padding: 6rem 4rem; border-radius: 40px; text-align: center; color: white;
+            box-shadow: 0 30px 60px rgba(79, 70, 229, 0.4);
+        }
+        .final-verdict h2 { font-size: 3.5rem; color: white; margin-bottom: 2rem; }
+        .final-verdict p { font-size: 1.4rem; max-width: 900px; margin: 0 auto; line-height: 1.7; font-weight: 300; opacity: 0.95; }
+
+        /* Animations */
+        [data-aos] { opacity: 0; transform: translateY(40px); transition: 1s cubic-bezier(0.2, 1, 0.3, 1); }
+        [data-aos].active { opacity: 1; transform: translateY(0); }
+
+    </style>
+</head>
+<body data-theme="dark">
+
+<div class="controls">
+    <button class="btn" onclick="toggleLanguage()" id="langBtn">EN / KR</button>
+    <button class="btn" onclick="toggleTheme()" id="themeBtn">☀️ Light Mode</button>
+</div>
+
+<div class="container">
+    <header data-aos>
+        <div class="badge">Research & Analysis</div>
+        <h1 id="title" data-ko="ESP32-S3 파일 시스템<br>심층 벤치마크 보고서" data-en="ESP32-S3 File System<br>Technical Benchmark">ESP32-S3 파일 시스템<br>심층 벤치마크 보고서</h1>
+        <p id="subtitle" data-ko="SPIFFS, LittleFS, FFat 세 가지 주요 파일 시스템의 성능을 물리적 파티션 격리 환경에서 실측한 기술 가이드입니다." 
+           data-en="A comprehensive technical guide comparing SPIFFS, LittleFS, and FFat performance measured under isolated physical partition environments.">
+           SPIFFS, LittleFS, FFat 세 가지 주요 파일 시스템의 성능을 물리적 파티션 격리 환경에서 실측한 기술 가이드입니다.
+        </p>
+    </header>
+
+    <!-- Detailed Hardware Specs -->
+    <div class="spec-grid" data-aos>
+        <div class="spec-card">
+            <span data-ko="프로세서" data-en="Processor">프로세서</span>
+            <strong>Xtensa® Dual-Core S3</strong>
+        </div>
+        <div class="spec-card">
+            <span data-ko="동작 주파수" data-en="Frequency">동작 주파수</span>
+            <strong>240 MHz</strong>
+        </div>
+        <div class="spec-card">
+            <span data-ko="플래시 메모리" data-en="Internal Flash">플래시 메모리</span>
+            <strong>8 MB (Q-SPI)</strong>
+        </div>
+        <div class="spec-card">
+            <span data-ko="테스트 파티션" data-en="Partition Size">테스트 파티션</span>
+            <strong>800 KB (x3)</strong>
+        </div>
+    </div>
+
+    <!-- Methodology Breakdown -->
+    <section data-aos>
+        <h2 class="section-title" data-ko="🏗️ 벤치마크 설계 및 구현 방식" data-en="🏗️ Benchmark Methodology & Design">🏗️ 벤치마크 설계 및 구현 방식</h2>
+        <div class="whitecard">
+            <div class="method-step">
+                <h3 data-ko="1. 하드웨어 수준의 파티션 분리" data-en="1. Hardware-Level Partition Isolation">1. 하드웨어 수준의 파티션 분리</h3>
+                <p data-ko="단일 플래시 메모리 내에서 각 파일 시스템에 800KB의 고정 공간을 할당하는 `partitions.csv`를 정의했습니다. 이는 파일 시스템 간의 물리적 간섭을 배제하고 섹터 점유의 객관성을 확보하기 위함입니다." 
+                   data-en="Defined a custom `partitions.csv` assigning 800KB fixed blocks to each FS. This eliminates physical interference and ensures objective sector occupancy within a single flash memory."></p>
+            </div>
+            <div class="method-step">
+                <h3 data-ko="2. 동시 마운트 및 라벨링 시스템" data-en="2. Concurrent Mount & Labeling System">2. 동시 마운트 및 라벨링 시스템</h3>
+                <p data-ko="ESP32 가상 파일 시스템(VFS) 기능을 활용하여 `/spiffs`, `/littlefs`, `/ffat` 세 경로를 동시에 마운트했습니다. 코드 레벨에서 파티션 라벨을 명시적으로 매핑하여 정확한 타겟 파티션을 제어하도록 구현했습니다." 
+                   data-en="Leveraged ESP32 VFS to concurrently mount `/spiffs`, `/littlefs`, and `/ffat`. Implemented explicit partition labeling in code to control precision mapping to target partitions."></p>
+            </div>
+            <div class="method-step">
+                <h3 data-ko="3. 실제 테스트 시나리오" data-en="3. Test Scenarios">3. 실제 테스트 시나리오</h3>
+                <p data-ko="단순 속도 측정을 넘어, 100KB 대용량 파일의 순차 처리와 50개 소용량 파일의 메타데이터 생성/삭제 처리를 병행하여 임베디드 장치의 실제 사용 환경(로깅, 설정 관리 등)을 시뮬레이션했습니다." 
+                   data-en="Simulated real-world embedded scenarios (logging, config mgmt) by combining 100KB sequential data handling with 50 small-file metadata create/delete operations."></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Data Visualization: 4 Specific Charts -->
+    <section data-aos>
+        <h2 class="section-title" data-ko="📊 실측 벤치마크 데이터" data-en="📊 Empirical Benchmark Results">📊 실측 벤치마크 데이터</h2>
+        <div class="chart-grid">
+            <div class="chart-box">
+                <h4 data-ko="100KB 순차 쓰기 속도 (KB/s)" data-en="100KB Sequential Write (KB/s)">100KB 순차 쓰기 속도 (KB/s)</h4>
+                <div class="chart-wrapper"><canvas id="writeChart"></canvas></div>
+            </div>
+            <div class="chart-box">
+                <h4 data-ko="100KB 순차 읽기 속도 (MB/s)" data-en="100KB Sequential Read (MB/s)">100KB 순차 읽기 속도 (MB/s)</h4>
+                <div class="chart-wrapper"><canvas id="readChart"></canvas></div>
+            </div>
+            <div class="chart-box">
+                <h4 data-ko="50개 파일 생성 레이턴시 (ms/file)" data-en="50 Files Creation Latency (ms/file)">50개 파일 생성 레이턴시 (ms/file)</h4>
+                <div class="chart-wrapper"><canvas id="createChart"></canvas></div>
+            </div>
+            <div class="chart-box">
+                <h4 data-ko="50개 파일 삭제 레이턴시 (ms/file)" data-en="50 Files Deletion Latency (ms/file)">50개 파일 삭제 레이턴시 (ms/file)</h4>
+                <div class="chart-wrapper"><canvas id="deleteChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th data-ko="측정 지표" data-en="Performance Metric">Performance Metric</th>
+                        <th>SPIFFS</th>
+                        <th>LittleFS</th>
+                        <th>FFat</th>
+                    </tr>
+                </thead>
+                <tbody id="dataTable">
+                    <!-- Dynamic rendering -->
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Deep Dive: Exhaustive Content from README -->
+    <section data-aos>
+        <h2 class="section-title" data-ko="🔬 파일 시스템별 기술 상세 분석" data-en="🔬 Technical Deep Dive Analysis">🔬 파일 시스템별 기술 상세 분석</h2>
+        <div class="tech-focus">
+            <!-- LittleFS -->
+            <div class="tech-card">
+                <h3>LittleFS</h3>
+                <span class="tagline" data-ko="임베디드 장치를 위해 처음부터 설계된 현대적 파일 시스템" data-en="A modern file system built from scratch for microcontrollers">임베디드 장치를 위해 처음부터 설계된 현대적 파일 시스템</span>
+                <h5 data-ko="기술적 특징" data-en="Key Tech Details">기술적 특징</h5>
+                <ul>
+                    <li data-ko="전원 차단 복구력: 쓰기 작업 중 전원 차단 시에도 데이터 손상을 원천 방어하는 Copy-on-write 방식" data-en="Power-loss Resilience: Copy-on-write prevents data corruption during unexpected restarts"></li>
+                    <li data-ko="동적 웨어 레벨링: 특정 섹터 마모를 방지하여 플래시 메모리 기대 수명 극대화" data-en="Dynamic Wear Leveling: Evens out wear across flash blocks to maximize hardware lifespan"></li>
+                    <li data-ko="메타데이터 최적화: 소용량 파일 처리에 최강점을 보이며 벤치마크에서도 최저 레이턴시 기록" data-en="Metadata Optimization: Superior small-file handling, recorded lowest creation latency"></li>
+                </ul>
+                <h5 data-ko="추천 용도" data-en="Usage Profile">추천 용도</h5>
+                <p data-ko="설정값 저장, 실시간 데이터 로깅, IoT 범용 모듈 최적" data-en="Configuration storage, real-time logging, optimal for general IoT modules"></p>
+            </div>
+
+            <!-- FFat -->
+            <div class="tech-card">
+                <h3>FFat (FATFS)</h3>
+                <span class="tagline" data-ko="표준 FAT 방식을 따르는 성능 및 호환성 위주 시스템" data-en="A standard FAT-based system focused on throughput & compatibility">표준 FAT 방식을 따르는 성능 및 호환성 위주 시스템</span>
+                <h5 data-ko="기술적 특징" data-en="Key Tech Details">기술적 특징</h5>
+                <ul>
+                    <li data-ko="초고속 읽기: 8.33 MB/s라는 압도적 읽기 성능으로 타 파일시스템 대비 3~6배 우위" data-en="Ultra-high Read: Superior 8.33 MB/s read speed, 3-6x faster than alternatives"></li>
+                    <li data-ko="PC 호환성: 표준 FAT 포맷으로 외부 메모리(SD카드) 연동 및 데이터 전송 시 최상의 호환성" data-en="Standard Compatibility: Standard FAT format for best PC/SD card sync & data transfer"></li>
+                    <li data-ko="구조적 오버헤드: 복잡한 파일 테이블로 인해 소용량 파일 생성/삭제 시 가장 느린 성능" data-en="Structural Overhead: Complex file tables cause slower small-file create/delete operations"></li>
+                </ul>
+                <h5 data-ko="추천 용도" data-en="Usage Profile">추천 용도</h5>
+                <p data-ko="웹 서버 리소스 서비스, 대용량 오디오/이미지 로딩, 펌웨어 저장" data-en="Web server resource serving, large audio/image loading, firmware storage"></p>
+            </div>
+
+            <!-- SPIFFS -->
+            <div class="tech-card">
+                <h3>SPIFFS</h3>
+                <span class="tagline" data-ko="초기 ESP 장치를 위한 단순 선형 구조의 파일 시스템" data-en="Simple linear system designed for early ESP devices">초기 ESP 장치를 위한 단순 선형 구조의 파일 시스템</span>
+                <h5 data-ko="기술적 특징" data-en="Key Tech Details">기술적 특징</h5>
+                <ul>
+                    <li data-ko="단순한 아키텍처: 매우 적은 RAM과 코드 공간 점유로 리소스가 부족한 시스템에 적합" data-en="Simple Architecture: Minimal RAM/code footprint, suitable for extremely constrained resources"></li>
+                    <li data-ko="가상 폴더 시스템: 실제 디렉토리가 부재하며 파일 이름에 '/' 문자를 포함하여 구조를 흉내" data-en="Virtual Folders: No native directory support; simulates folders via filename strings"></li>
+                    <li data-ko="성능 한계: 파일 수가 늘어나면 전체 리스트 스캔 부하로 인해 성능이 급격히 저하됨" data-en="Performance Caps: Speed degrades sharply as file counts grow due to full list scanning"></li>
+                </ul>
+                <h5 data-ko="추천 용도" data-en="Usage Profile">추천 용도</h5>
+                <p data-ko="리소스가 제한된 단순 저장소, 레거시 코드 유지보수" data-en="Resource-constrained simple storage, legacy system maintenance"></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Development Guide & Environment -->
+    <section data-aos>
+        <h2 class="section-title" data-ko="🛠️ 개발 가이드 및 환경 구성" data-en="🛠️ Development Guide & Env Setup">🛠️ 개발 가이드 및 환경 구성</h2>
+        <div class="whitecard">
+            <h4 data-ko="환경 설정 (platformio.ini)" data-en="Environment Config (platformio.ini)">환경 설정 (platformio.ini)</h4>
+            <p data-ko="ESP32-S3의 Native USB 특성을 고려하여 로깅 유실을 방지하기 위한 빌드 플래그가 필수적입니다." data-en="Build flags are essential to prevent logging loss considering the Native USB traits of ESP32-S3."></p>
+            <div class="code-area">
+                <code>
+                    <span class="comment"># platformio.ini snippet</span><br>
+                    <span class="keyword">build_flags</span> = <br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;-D ARDUINO_USB_CDC_ON_BOOT=1<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;-D ARDUINO_USB_MODE=1<br>
+                    <span class="keyword">board_build.partitions</span> = partitions.csv
+                </code>
+            </div>
+            
+            <h4 style="margin-top: 3rem;" data-ko="실행 명령어" data-en="Execution Commands">실행 명령어</h4>
+            <div class="code-area">
+                <code>
+                    <span class="comment"># 빌드 및 업로드 수행</span><br>
+                    pio run --target upload<br><br>
+                    <span class="comment"># 시리얼 모니터링</span><br>
+                    pio device monitor
+                </code>
+            </div>
+        </div>
+    </section>
+
+    <!-- Final Verdict Matrix -->
+    <section class="final-verdict" data-aos>
+        <h2 data-ko="🏆 최종 판결" data-en="🏆 Final Verdict Matrix">🏆 최종 판결</h2>
+        <p id="verdictTxt" 
+           data-ko="시스템의 안정성과 균형 잡힌 속도가 최우선인 IoT 범용 시나리오라면 LittleFS를 선택하세요. 하지만 웹 서버의 리소스 서빙이나 대용량 미디어 재생처럼 읽기 속도가 성능의 핵심인 프로젝트라면 FFat만이 유일한 정답입니다. SPIFFS는 더 이상 최신 프로젝트에 권장되지 않습니다." 
+           data-en="Choose LittleFS for general IoT scenarios where stability and balanced speed are paramount. For projects where read throughput is the critical bottleneck (e.g., web serving, large media playback), FFat is the undeniable winner. SPIFFS is no longer recommended for modern development.">
+        </p>
+    </section>
+</div>
+
+<script>
+    let currentLang = 'ko', currentTheme = 'dark', charts = {};
+
+    const rawData = [
+        { key: ['100KB 연속 쓰기 (KB/s)', '100KB Seq Write (KB/s)'], values: [170.36, 123.46, 108.93], units: ' KB/s', win: 0 },
+        { key: ['100KB 순차 읽기 (MB/s)', '100KB Seq Read (MB/s)'], values: [1.37, 2.38, 8.33], units: ' MB/s', win: 2 },
+        { key: ['50개 파일 생성 지연 (ms)', '50 Files Create (ms)'], values: [92.44, 63.02, 146.40], units: ' ms', win: 1 },
+        { key: ['50개 파일 삭제 지연 (ms)', '50 Files Delete (ms)'], values: [2.18, 43.06, 76.26], units: ' ms', win: 0 }
+    ];
+
+    function toggleTheme() {
+        currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        document.body.setAttribute('data-theme', currentTheme);
+        document.getElementById('themeBtn').innerText = currentTheme === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode';
+        renderAll();
+    }
+
+    function toggleLanguage() {
+        currentLang = currentLang === 'ko' ? 'en' : 'ko';
+        const btn = document.getElementById('langBtn');
+        btn.innerText = currentLang === 'ko' ? 'English' : '한국어';
+        renderAll();
+    }
+
+    function renderAll() {
+        // Text Content
+        document.querySelectorAll('[data-ko]').forEach(el => {
+            el.innerHTML = el.getAttribute(`data-${currentLang}`);
+        });
+
+        // Table Data
+        const tableBody = document.getElementById('dataTable');
+        tableBody.innerHTML = rawData.map(row => `
+            <tr>
+                <td>${row.key[currentLang === 'ko' ? 0 : 1]}</td>
+                ${row.values.map((v, i) => `<td class="${i === row.win ? 'best' : ''}">${v}${row.units}</td>`).join('')}
+            </tr>
+        `).join('');
+
+        // Charts
+        const textColor = currentTheme === 'dark' ? '#94a3b8' : '#64748b';
+        const gridColor = currentTheme === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)';
+        const labels = ['SPIFFS', 'LittleFS', 'FFat'];
+        const colors = ['#6366f1', '#a855f7', '#10b981'];
+
+        const commonOptions = {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'Inter', size: 10 } } },
+                x: { grid: { display: false }, ticks: { color: textColor, font: { family: 'Outfit', weight: 600 } } }
+            },
+            animation: { delay: 400, duration: 1200 }
+        };
+
+        const ids = ['writeChart', 'readChart', 'createChart', 'deleteChart'];
+        ids.forEach((id, idx) => {
+            if (charts[id]) charts[id].destroy();
+            const ctx = document.getElementById(id).getContext('2d');
+            charts[id] = new Chart(ctx, {
+                type: 'bar',
+                data: { labels, datasets: [{ data: rawData[idx].values, backgroundColor: colors, borderRadius: 10 }] },
+                options: commonOptions
+            });
+        });
+    }
+
+    // AOS Simple Implementation
+    function checkAOS() {
+        document.querySelectorAll('[data-aos]').forEach(el => {
+            const rect = el.getBoundingClientRect();
+            if (rect.top < window.innerHeight * 0.85) el.classList.add('active');
+        });
+    }
+
+    window.addEventListener('scroll', checkAOS);
+    window.onload = () => { renderAll(); checkAOS(); };
+</script>
+
+</body>
+</html>

@@ -1,0 +1,11 @@
+.pio
+.vscode
+.DS_Store
+*.swp
+*.lock
+.cache
+.python-version
+node_modules/
+dist/
+build/
+.env
