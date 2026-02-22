@@ -2,9 +2,32 @@
 
 이 프로젝트는 ESP32-S3의 내장 플래시 메모리를 활용하여 **SPIFFS, LittleFS, FFat** 세 가지 파일 시스템의 성능을 객관적으로 비교하기 위해 설계되었습니다.
 
+## 📊 미리보기 (Live Demo)
+- **[웹 기술 백서 확인하기](https://jvibeschool.org/ESP32_Filesystem/index.html)**
+
+## 📸 Screenshots
+<p align="center">
+  <img src="https://jvibeschool.org/ESP32_Filesystem/screenshot/screenshot1.png" width="800">
+  <br>
+  <i>기술 백서 메인 및 하드웨어 스펙 섹션</i>
+</p>
+
+<p align="center">
+  <img src="https://jvibeschool.org/ESP32_Filesystem/screenshot/screenshot2.png" width="800">
+  <br>
+  <i>실측 벤치마크 데이터 및 차트 시각화</i>
+</p>
+
+<p align="center">
+  <img src="https://jvibeschool.org/ESP32_Filesystem/screenshot/screenshot3.png" width="800">
+  <br>
+  <i>파일 시스템별 상세 분석 및 개발 가이드</i>
+</p>
+
 ## 🏗️ 벤치마크 설계 및 구현 방식
 
 성능 측정의 객관성을 확보하기 위해 다음과 같은 아키텍처와 시나리오를 설계했습니다.
+
 
 ### 1. 하드웨어 수준의 파티션 분리 (`partitions.csv`)
 
